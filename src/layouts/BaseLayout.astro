@@ -1,0 +1,190 @@
+---
+// src/layouts/BaseLayout.astro
+import '../styles/global.css';
+
+const { 
+    title, 
+    description, 
+    ogImage, 
+    canonicalURL = new URL(Astro.url.pathname, Astro.site).href,
+    ogType = 'website',
+    publishedTime
+} = Astro.props;
+
+// Setup Data SEO
+const siteName = "Roda Keadilan";
+const pageTitle = title ? `${title} | ${siteName}` : `${siteName} - Mengabarkan Fakta Berimbang`;
+const pageDescription = description || "Portal berita terpercaya yang mengabarkan fakta berimbang, tajam, dan akurat dari seluruh nusantara.";
+const socialImage = ogImage 
+    ? (ogImage.startsWith('http') ? ogImage : new URL(ogImage, Astro.site).href)
+    : new URL('/images/default-og.jpg', Astro.site).href;
+---
+
+<!DOCTYPE html>
+<html lang="id" class="dark scroll-smooth">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+    
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    <link rel="canonical" href={canonicalURL} />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title || siteName} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:image" content={socialImage} />
+    <meta property="og:image:secure_url" content={socialImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+
+    {publishedTime && <meta property="article:published_time" content={publishedTime} />}
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@rodakeadilan" />
+    <meta name="twitter:title" content={title || siteName} />
+    <meta name="twitter:description" content={pageDescription} />
+    <meta name="twitter:image" content={socialImage} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,600;0,700;1,400&family=Work+Sans:ital,wght@0,700;0,900;1,700;1,900&display=swap" rel="stylesheet">
+
+    <slot name="head" />
+
+    <style is:global>
+        :root {
+            --font-title: 'Work Sans', sans-serif;
+            --font-body: 'Nunito', sans-serif;
+        }
+        body { font-family: var(--font-body); }
+        h1, h2, h3, h4, h5, h6, .font-title { font-family: var(--font-title); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+
+<body class="bg-[#121212] text-white antialiased flex flex-col min-h-screen">
+    
+    <header class="bg-black border-b border-gray-800 sticky top-0 z-50 relative">
+        <div class="max-w-7xl mx-auto px-4">
+            
+            <div class="py-4 md:py-5 flex justify-between items-center">
+                <a href="/" class="flex items-center group">
+                    <img src="/images/logo.png" alt="Roda Keadilan" class="h-10 md:h-12 w-auto object-contain group-hover:opacity-90 transition-opacity" />
+                </a>
+
+                <form action="/search" method="GET" class="hidden lg:flex relative items-center group">
+                    <input 
+                        type="text" 
+                        name="q" 
+                        placeholder="Cari berita..." 
+                        class="bg-gray-900 border border-gray-800 rounded-full px-4 py-2 text-xs focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 w-56 transition-all text-white placeholder-gray-500"
+                    />
+                    <button type="submit" class="absolute right-3 text-gray-500 group-hover:text-orange-500 transition-colors" aria-label="Cari">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </button>
+                </form>
+
+                <div class="flex items-center gap-4 lg:hidden">
+                    <button id="mobile-search-btn" class="text-gray-400 hover:text-orange-500 transition-colors p-1" aria-label="Buka Pencarian">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </button>
+                    
+
+                </div>
+            </div>
+
+            <div id="mobile-search-bar" class="hidden absolute top-full left-0 w-full bg-[#121212] border-b border-gray-800 p-4 shadow-2xl animate-fade-in-down z-40">
+                <form action="/search" method="GET" class="relative">
+                    <input 
+                        type="text" 
+                        name="q" 
+                        placeholder="Ketik kata kunci berita..." 
+                        class="w-full bg-black border border-gray-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-orange-500 text-white placeholder-gray-500"
+                        id="mobile-search-input"
+                    />
+                    <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-orange-500 font-bold text-xs uppercase tracking-widest">
+                        CARI
+                    </button>
+                </form>
+            </div>
+
+            <nav class="flex justify-start items-center gap-6 md:gap-8 py-3 overflow-x-auto no-scrollbar text-[11px] md:text-[12px] font-bold uppercase tracking-widest border-t border-gray-900 whitespace-nowrap">
+                <a href="/" class="hover:text-orange-500 transition-colors">Home</a>
+                <a href="/tag/berita" class="hover:text-orange-500 transition-colors">Berita</a>              
+                <a href="/tag/hukum-694f747f61dc3e001b604ef5/" class="hover:text-orange-500 transition-colors">Hukum</a>
+                <a href="/tag/keamanan-694f75d861dc3e001b606ccb/" class="hover:text-orange-500 transition-colors">Hankam</a>
+                <a href="/tag/nasional-694f75d861dc3e001b606d6e/" class="hover:text-orange-500 transition-colors">Nasional</a>
+                <a href="/tag/politik" class="hover:text-orange-500 transition-colors">Politik</a>
+            </nav>
+
+        </div>
+    </header>
+
+    <main class="flex-grow">
+        <slot /> 
+    </main>
+
+    <footer class="bg-black border-t border-gray-800 py-12 mt-20">
+        <div class="max-w-7xl mx-auto px-4 text-left">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
+                <div>
+                    <img src="/images/logo.png" alt="Roda Keadilan" class="h-10 w-auto mb-4 opacity-80" />
+                    <p class="text-gray-500 text-[10px] font-medium uppercase tracking-[0.2em] max-w-sm leading-relaxed">
+                        Mengabarkan Fakta Berimbang. <br/>Suara Keadilan dari Nusantara.
+                    </p>
+                </div>
+                
+                <div class="flex flex-col md:flex-row gap-6 md:gap-10 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                    <a href="/tentang" class="hover:text-white hover:underline transition-all">Tentang Kami</a>
+                    <a href="/redaksi" class="hover:text-white hover:underline transition-all">Redaksi</a>
+                </div>
+            </div>
+            
+            <div class="mt-12 pt-8 border-t border-gray-900 flex flex-col md:flex-row justify-between items-center gap-4 text-gray-600 text-[9px] uppercase tracking-[0.2em]">
+                <span>&copy; {new Date().getFullYear()} PT Roda Keadilan Nusantara.</span>
+                <span>All Rights Reserved.</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const searchBtn = document.getElementById('mobile-search-btn');
+        const searchBar = document.getElementById('mobile-search-bar');
+        const searchInput = document.getElementById('mobile-search-input');
+
+        if(searchBtn && searchBar) {
+            searchBtn.addEventListener('click', () => {
+                // Toggle visibility
+                searchBar.classList.toggle('hidden');
+                
+                // Auto focus jika sedang dibuka
+                if (!searchBar.classList.contains('hidden') && searchInput) {
+                    setTimeout(() => searchInput.focus(), 100);
+                }
+            });
+
+            // Tutup search bar jika klik di luar
+            document.addEventListener('click', (e) => {
+                if (!searchBtn.contains(e.target) && !searchBar.contains(e.target)) {
+                    searchBar.classList.add('hidden');
+                }
+            });
+        }
+    </script>
+
+</body>
+</html>

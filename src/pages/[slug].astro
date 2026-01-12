@@ -1,0 +1,244 @@
+---
+// src/pages/[slug].astro
+import { getPostBySlug, getHomepagePosts } from '../lib/ghost';
+import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+// --- 1. LOGIKA SSR & VALIDASI ---
+const { slug } = Astro.params;
+const post = await getPostBySlug(slug);
+
+// Jika slug tidak ditemukan, arahkan ke 404
+if (!post) return Astro.redirect('/404');
+
+// --- 2. DATA PENDUKUNG (SIDEBAR & RELATED) ---
+const sidebarData = await getHomepagePosts();
+
+// Filter Related Posts (Artikel Terkait)
+const relatedPosts = sidebarData
+    .filter(p => p.id !== post.id && p.primary_tag?.slug === post.primary_tag?.slug)
+    .slice(0, 3);
+
+const displayRelated = relatedPosts.length >= 3 
+    ? relatedPosts 
+    : [...relatedPosts, ...sidebarData.filter(p => p.id !== post.id && !relatedPosts.includes(p)).slice(0, 3 - relatedPosts.length)];
+
+// Filter Sidebar
+const latestPosts = sidebarData.slice(0, 5);
+const kolomPosts = sidebarData.filter(p => 
+    p.primary_tag?.slug === 'kolom' || p.tags?.some(t => t.slug === 'kolom')
+).slice(0, 5);
+const displayKolom = kolomPosts.length > 0 ? kolomPosts : sidebarData.slice(10, 14);
+
+// --- 3. HELPER FUNCTIONS & FORMATTING ---
+const getReadingTime = (html) => {
+    const words = html.replace(/<[^>]*>?/gm, '').split(/\s+/).length;
+    return Math.ceil(words / 200);
+}
+const readingTime = getReadingTime(post.html);
+
+const formatDate = (dateString) => format(new Date(dateString), 'd MMMM yyyy', { locale: id });
+
+// --- 4. PREPARE SEO DATA (CLEAN & FAST) ---
+// Membuat URL Absolut
+const shareUrl = new URL(Astro.url.pathname, Astro.site).href;
+const publishedDate = new Date(post.published_at).toISOString();
+const modifiedDate = post.updated_at ? new Date(post.updated_at).toISOString() : publishedDate;
+
+// Image Handling: Pastikan HTTPS (Wajib untuk WhatsApp)
+let ogImage = post.feature_image || 'https://rodakeadilan.com/images/default-og.jpg';
+if (ogImage && ogImage.startsWith('http://')) {
+    ogImage = ogImage.replace('http://', 'https://');
+}
+
+// WhatsApp API URLs
+const whatsappApiUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${post.title}\n\n${shareUrl}`)}`;
+
+// --- 5. SCHEMA.ORG JSON-LD ---
+const schemaData = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    "headline": post.title,
+    "image": [ogImage],
+    "datePublished": publishedDate,
+    "dateModified": modifiedDate,
+    "author": {
+        "@type": "Person",
+        "name": post.primary_author?.name || "Roda Keadilan",
+        "url": `https://rodakeadilan.com/author/${post.primary_author?.slug || ''}`
+    },
+    "publisher": {
+        "@type": "Organization",
+        "name": "Roda Keadilan",
+        "logo": {
+            "@type": "ImageObject",
+            "url": "https://rodakeadilan.com/logo.png"
+        }
+    },
+    "description": post.excerpt || post.meta_description
+};
+---
+
+<BaseLayout 
+    title={post.title} 
+    description={post.excerpt || post.meta_description}
+    ogImage={ogImage}
+    ogType="article"
+    canonicalURL={shareUrl}
+    publishedTime={publishedDate}
+>
+    <script type="application/ld+json" set:html={JSON.stringify(schemaData)} />
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            
+            <div class="lg:col-span-8">
+                <nav class="flex gap-2 text-[10px] uppercase font-bold text-orange-500 mb-6 tracking-widest" aria-label="Breadcrumb">
+                    <a href="/" class="hover:underline">Home</a>
+                    <span>/</span>
+                    <a href={`/tag/${post.primary_tag?.slug || 'umum'}`} class="hover:underline">{post.primary_tag?.name || 'Berita'}</a>
+                </nav>
+
+                <header class="mb-8">
+                    <h1 class="text-3xl md:text-5xl font-bold leading-tight mb-6 text-white tracking-tighter font-title">
+                        {post.title}
+                    </h1>
+                    
+                    <div class="flex items-center justify-between border-t border-b border-gray-800 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-orange-600 flex items-center justify-center font-bold text-white uppercase text-sm">
+                                R
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-sm font-bold text-white">
+                                    Redaksi
+                                </span>
+                                <div class="text-[10px] text-gray-500 uppercase tracking-tighter">
+                                    <time datetime={publishedDate}>{formatDate(post.published_at)}</time>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 text-gray-500">
+                             <span class="text-[10px] font-bold uppercase tracking-widest">{readingTime} Menit Baca</span>
+                        </div>
+                    </div>
+                </header>
+
+                {post.feature_image && (
+                    <figure class="mb-10">
+                        <img 
+                            src={post.feature_image} 
+                            alt={post.feature_image_caption || post.title} 
+                            class="w-full h-auto rounded-sm shadow-2xl"
+                            loading="eager"
+                            width="1200"
+                            height="630"
+                        />
+                        {post.feature_image_caption && (
+                            <figcaption class="text-[10px] text-gray-500 mt-3 italic text-center">
+                                {post.feature_image_caption}
+                            </figcaption>
+                        )}
+                    </figure>
+                )}
+
+                <article class="prose prose-invert prose-lg max-w-none 
+                            font-body
+                            prose-p:text-gray-300 prose-p:leading-relaxed prose-p:mb-6
+                            prose-headings:font-black prose-headings:tracking-tighter
+                            prose-img:rounded-lg prose-a:text-orange-500 hover:prose-a:text-orange-400">
+                    <div set:html={post.html} />
+                </article>
+
+                <div class="mt-12 p-6 bg-gray-900/30 border border-gray-800 rounded-2xl">
+                    <h4 class="text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em] mb-4 text-center">Bagikan Berita</h4>
+                    <div class="flex flex-wrap justify-center gap-4">
+                        <a href={`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`} target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 bg-[#1877F2] hover:bg-[#166fe5] px-4 py-2 rounded-lg text-xs font-bold transition-all text-white">
+                            <span>Facebook</span>
+                        </a>
+                        <a href={`https://twitter.com/intent/tweet?url=${shareUrl}&text=${encodeURIComponent(post.title)}`} target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 bg-black border border-gray-700 hover:bg-gray-900 px-4 py-2 rounded-lg text-xs font-bold transition-all text-white">
+                            <span>Twitter</span>
+                        </a>
+                        <a href={whatsappApiUrl} target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] px-4 py-2 rounded-lg text-xs font-bold transition-all text-white">
+                            <span>WhatsApp</span>
+                        </a>
+                    </div>
+                </div>
+
+                <section class="mt-16 pt-8 border-t border-gray-800">
+                    <h3 class="text-xl font-bold text-white font-title uppercase italic mb-8 border-l-4 border-orange-500 pl-3">
+                        Baca Juga
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {displayRelated.map((rp) => (
+                            <a href={`/${rp.slug}`} class="group flex flex-col gap-3">
+                                <div class="aspect-video rounded-lg overflow-hidden bg-gray-900 shadow-lg">
+                                    <img src={rp.feature_image} alt={rp.title} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                                </div>
+                                <h4 class="text-sm font-semibold leading-tight text-gray-200 group-hover:text-orange-500 transition-colors line-clamp-2 font-title">
+                                    {rp.title}
+                                </h4>
+                            </a>
+                        ))}
+                    </div>
+                </section>
+
+                <div class="mt-12 pt-8 border-t border-gray-800 flex flex-wrap gap-2">
+                    <span class="text-xs font-bold mr-2 text-gray-400 uppercase">Topik:</span>
+                    {post.tags?.map(tag => (
+                        <a href={`/tag/${tag.slug}`} class="bg-gray-900 border border-gray-800 text-gray-400 text-[10px] px-3 py-1 rounded-full uppercase hover:bg-orange-600 hover:text-white transition-all">
+                            #{tag.name}
+                        </a>
+                    ))}
+                </div>
+            </div>
+
+            <aside class="lg:col-span-4 hidden lg:block">
+                <div class="sticky top-24 space-y-12">
+                    <div>
+                        <h2 class="text-lg font-black border-l-4 border-orange-500 pl-3 mb-6 tracking-tighter uppercase italic text-white">
+                            Terpopuler
+                        </h2>
+                        <div class="space-y-8 text-white">
+                            {latestPosts.map((p, index) => (
+                                <a href={`/${p.slug}`} class="flex gap-4 group items-start">
+                                    <span class="text-4xl font-black text-gray-800 leading-none">{index + 1}</span>
+                                    <div>
+                                        <h4 class="text-sm font-bold group-hover:text-orange-500 leading-tight transition-colors">
+                                            {p.title}
+                                        </h4>
+                                        <span class="text-[9px] text-orange-500 font-bold uppercase mt-1 block">
+                                            {p.primary_tag?.name}
+                                        </span>
+                                    </div>
+                                </a>
+                            ))}
+                        </div>
+                    </div>
+
+                    <section class="bg-gray-900/50 p-6 rounded-xl border border-gray-800">
+                        <h2 class="text-xl font-bold border-l-4 border-orange-500 pl-3 mb-6 text-white uppercase font-title italic">Kolom</h2>
+                        <div class="space-y-6">
+                            {displayKolom.map(p => (
+                                <a href={`/${p.slug}`} class="flex gap-4 items-center group">
+                                    <div class="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-gray-700 bg-gray-800">
+                                        <img src={p.primary_author?.profile_image} alt={p.primary_author?.name} class="w-full h-full object-cover" loading="lazy" />
+                                    </div>
+                                    <div>
+                                        <h4 class="text-xs font-bold group-hover:text-orange-500 leading-tight line-clamp-2 text-white font-title transition-colors">
+                                            {p.title}
+                                        </h4>
+                                        <span class="text-[10px] text-orange-400 font-bold uppercase">{p.primary_author?.name}</span>
+                                    </div>
+                                </a>
+                            ))}
+                        </div>
+                    </section>
+                </div>
+            </aside>
+            
+        </div>
+    </main>
+</BaseLayout>

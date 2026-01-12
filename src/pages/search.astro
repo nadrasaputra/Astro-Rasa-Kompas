@@ -1,0 +1,93 @@
+---
+// src/pages/search.astro
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+import { getAllPosts } from '../lib/ghost';
+
+// Ambil semua post untuk difilter
+const allPosts = await getAllPosts();
+
+// Kita akan melakukan pencarian di sisi klien, 
+// namun kita siapkan struktur dasarnya di sini.
+---
+
+<BaseLayout title="Cari Berita">
+    <main class="max-w-7xl mx-auto px-4 py-12">
+        <div class="border-b border-gray-800 pb-8 mb-12">
+            <h1 class="text-3xl md:text-5xl font-bold text-white font-title tracking-tighter">
+                Hasil Pencarian: <span id="search-query" class="text-orange-500 italic">...</span>
+            </h1>
+            <p id="search-count" class="text-gray-500 mt-2 uppercase text-[10px] tracking-[0.2em] font-bold">
+                Mencari berita...
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            <div class="lg:col-span-8 space-y-10" id="search-results">
+                <div class="animate-pulse space-y-8">
+                    <div class="h-24 bg-gray-900 rounded-xl"></div>
+                    <div class="h-24 bg-gray-900 rounded-xl"></div>
+                    <div class="h-24 bg-gray-900 rounded-xl"></div>
+                </div>
+            </div>
+
+            <aside class="lg:col-span-4">
+                <div class="bg-gray-900/40 p-6 rounded-2xl border border-gray-800">
+                    <h4 class="font-bold text-xs text-white uppercase tracking-widest font-title italic mb-4">Tips Pencarian</h4>
+                    <p class="text-xs text-gray-500 leading-relaxed">
+                        Gunakan kata kunci yang lebih spesifik untuk menemukan berita yang Anda cari. 
+                        Pencarian mencakup judul dan ringkasan berita.
+                    </p>
+                </div>
+            </aside>
+        </div>
+    </main>
+</BaseLayout>
+
+<script define:vars={{ allPosts }}>
+    // Ambil query dari URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const query = urlParams.get('q')?.toLowerCase() || '';
+
+    // Update teks judul
+    document.getElementById('search-query').textContent = `"${query}"`;
+
+    const resultsContainer = document.getElementById('search-results');
+    const countContainer = document.getElementById('search-count');
+
+    // Logika Filter
+    const filtered = allPosts.filter(post => 
+        post.title.toLowerCase().includes(query) || 
+        post.excerpt?.toLowerCase().includes(query)
+    );
+
+    // Render Hasil
+    if (filtered.length > 0) {
+        countContainer.textContent = `Ditemukan ${filtered.length} berita terkait`;
+        resultsContainer.innerHTML = filtered.map(post => `
+            <div class="group flex flex-row gap-4 border-b border-gray-900 pb-6 last:border-0 items-start">
+                <a href="/${post.slug}" class="w-28 h-20 md:w-1/4 md:h-auto md:aspect-video shrink-0 rounded-lg overflow-hidden bg-gray-900 block">
+                    <img src="${post.feature_image}" alt="${post.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                </a>
+                <div class="flex flex-col justify-center">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-[10px] text-orange-500 font-bold uppercase">${post.primary_tag?.name || 'Berita'}</span>
+                    </div>
+                    <a href="/${post.slug}">
+                        <h2 class="text-[15px] md:text-2xl font-semibold group-hover:text-orange-500 transition-colors leading-tight text-white font-title line-clamp-2">
+                            ${post.title}
+                        </h2>
+                    </a>
+                </div>
+            </div>
+        `).join('');
+    } else {
+        countContainer.textContent = `Tidak ada berita ditemukan`;
+        resultsContainer.innerHTML = `
+            <div class="text-center py-20 border-2 border-dashed border-gray-900 rounded-3xl">
+                <p class="text-gray-600 italic">Maaf, kami tidak menemukan berita dengan kata kunci tersebut.</p>
+                <a href="/" class="text-orange-500 font-bold mt-4 inline-block hover:underline">Kembali ke Beranda</a>
+            </div>
+        `;
+    }
+</script>

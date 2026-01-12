@@ -1,0 +1,86 @@
+---
+// src/pages/arsip/[page].astro
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { api } from '../../lib/ghost'; // Kita pakai api langsung untuk custom browse
+import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
+
+// 1. Ambil nomor halaman dari URL
+const { page: currentPageStr } = Astro.params;
+const currentPage = parseInt(currentPageStr) || 1;
+const pageSize = 12;
+
+// 2. Ambil data dari Ghost dengan pagination manual
+// Kita pakai limit dan page bawaan API Ghost
+const response = await api.posts.browse({
+    page: currentPage,
+    limit: pageSize,
+    include: "tags,authors",
+    order: "published_at DESC"
+});
+
+const posts = response;
+const { pages: lastPage } = response.meta.pagination;
+
+// Jika halaman yang diminta melebihi total halaman, redirect ke 404
+if (currentPage > lastPage && lastPage !== 0) {
+    return Astro.redirect('/404');
+}
+
+const formatDate = (dateString) => format(new Date(dateString), 'd MMMM yyyy', { locale: id });
+
+// Logika URL navigasi
+const prevUrl = currentPage > 1 ? `/arsip/${currentPage - 1}` : null;
+const nextUrl = currentPage < lastPage ? `/arsip/${currentPage + 1}` : null;
+---
+
+<BaseLayout title={`Arsip Berita - Halaman ${currentPage}`} description="Jelajahi seluruh arsip berita Roda Keadilan">
+  <main class="max-w-7xl mx-auto px-4 py-12">
+    <div class="border-l-4 border-orange-500 pl-4 mb-10">
+        <h1 class="text-3xl font-bold text-white font-title uppercase italic tracking-tighter">Arsip Berita</h1>
+        <p class="text-gray-500 text-sm">Menampilkan halaman {currentPage} dari {lastPage}</p>
+    </div>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div class="lg:col-span-8 space-y-8">
+            {posts.map((post) => (
+                <a href={`/${post.slug}`} class="group flex flex-row gap-4 border-b border-gray-900 pb-6 last:border-0 items-start">
+                    <div class="w-28 h-20 md:w-1/4 md:h-auto md:aspect-video shrink-0 rounded-lg overflow-hidden bg-gray-900">
+                        <img src={post.feature_image} alt={post.title} class="w-full h-full object-cover group-hover:scale-105 transition-all duration-500" loading="lazy" />
+                    </div>
+                    <div class="flex flex-col justify-center">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-[9px] font-bold text-orange-500 uppercase">{post.primary_tag?.name}</span>
+                            <span class="text-gray-500 text-[9px] font-medium">{formatDate(post.published_at)}</span>
+                        </div>
+                        <h2 class="text-[15px] md:text-xl font-semibold group-hover:text-orange-500 transition-colors leading-tight text-white font-title line-clamp-2">
+                            {post.title}
+                        </h2>
+                    </div>
+                </a>
+            ))}
+
+            <div class="flex justify-between items-center pt-10 border-t border-gray-800 mt-10">
+                {prevUrl ? (
+                    <a href={prevUrl} class="bg-gray-900 hover:bg-orange-600 text-white px-6 py-2 rounded-full text-sm font-bold transition-all">← Sebelumnya</a>
+                ) : <div />}
+                
+                <span class="text-gray-500 text-xs font-bold uppercase tracking-widest">Halaman {currentPage} / {lastPage}</span>
+                
+                {nextUrl ? (
+                    <a href={nextUrl} class="bg-gray-900 hover:bg-orange-600 text-white px-6 py-2 rounded-full text-sm font-bold transition-all">Berikutnya →</a>
+                ) : <div />}
+            </div>
+        </div>
+
+        <aside class="lg:col-span-4 hidden lg:block">
+            <div class="sticky top-24 bg-gray-900/30 p-6 rounded-2xl border border-gray-800 text-center">
+                <h4 class="font-bold text-white font-title uppercase mb-2">Roda Keadilan</h4>
+                <p class="text-[10px] text-gray-500 uppercase tracking-widest leading-loose">
+                    Menyajikan informasi jernih dan tajam dari seluruh penjuru nusantara.
+                </p>
+            </div>
+        </aside>
+    </div>
+  </main>
+</BaseLayout>

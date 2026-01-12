@@ -1,0 +1,46 @@
+---
+// src/components/PostCard.astro
+import { Image } from 'astro:assets';
+const { post, isHorizontal = true } = Astro.props;
+
+
+const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('id-ID', {
+        day: 'numeric', month: 'long', year: 'numeric'
+    });
+}
+---
+
+<div class={`group ${isHorizontal ? 'flex flex-row gap-4 border-b border-gray-900 pb-6' : 'flex flex-col gap-2 border-b border-gray-900 pb-4 md:border-0 md:pb-0'} items-start`}>
+    
+<a href={`/${post.slug}`} class={`${isHorizontal ? 'w-28 h-20 md:w-1/4 md:h-auto md:aspect-video' : 'w-full aspect-[4/3] md:aspect-video'} shrink-0 rounded-lg overflow-hidden bg-gray-900 block`}>
+        <Image 
+            src={post.feature_image} 
+            alt={post.title} 
+            width={600}  // Ukuran maksimal yang dibutuhkan
+            height={400} // Rasio disesuaikan
+            format="webp" // Konversi otomatis ke WebP
+            quality="mid" // Keseimbangan antara kualitas dan ukuran file
+            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+        />
+    </a>
+
+    <div class="flex flex-col justify-center w-full">
+        <div class="flex items-center gap-2 mb-1">
+            <a href={`/tag/${post.primary_tag?.slug || 'berita'}`} class="text-[8px] md:text-[10px] text-orange-500 font-bold uppercase hover:underline tracking-wider">
+                {post.primary_tag?.name || 'Berita'}
+            </a>
+            {isHorizontal && (
+                <span class="text-gray-600 text-[9px] hidden md:inline">•</span>
+                <span class="text-gray-500 text-[9px] font-medium hidden md:inline">{formatDate(post.published_at)}</span>
+            )}
+        </div>
+
+        <a href={`/${post.slug}`} class="block">
+            <h2 class={`font-title font-semibold group-hover:text-orange-500 transition-colors leading-tight text-white line-clamp-3 
+                ${isHorizontal ? 'text-[15px] md:text-2xl tracking-tighter' : 'text-[13px] md:text-sm'}`}>
+                {post.title}
+            </h2>
+        </a>
+    </div>
+</div>
